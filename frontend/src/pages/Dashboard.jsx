@@ -90,6 +90,68 @@ function SectionHeader({
 }
 
 
+function renderInlineMarkdown(text) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+
+    return part;
+  });
+}
+
+
+function AIExplanationContent({ text }) {
+  if (!text) {
+    return (
+      <p className="text-sm text-slate-400">
+        No explanation was returned by the AI service.
+      </p>
+    );
+  }
+
+  const lines = text.split(/\r?\n/);
+
+  return (
+    <div className="space-y-2 text-sm leading-6 text-slate-300">
+      {lines.map((line, index) => {
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+          return <div key={index} className="h-1" />;
+        }
+
+        if (trimmed === "---") {
+          return <hr key={index} className="my-3 border-slate-800" />;
+        }
+
+        if (trimmed.startsWith("**") && trimmed.endsWith("**")) {
+          return (
+            <h4
+              key={index}
+              className="pt-2 text-sm font-semibold text-purple-300"
+            >
+              {trimmed.slice(2, -2)}
+            </h4>
+          );
+        }
+
+        if (trimmed.startsWith("- ")) {
+          return (
+            <div key={index} className="flex gap-2 pl-1">
+              <span className="text-purple-400">•</span>
+              <p>{renderInlineMarkdown(trimmed.slice(2))}</p>
+            </div>
+          );
+        }
+
+        return <p key={index}>{renderInlineMarkdown(trimmed)}</p>;
+      })}
+    </div>
+  );
+}
+
+
 function ConfidenceBar({
   label,
   value,
@@ -166,6 +228,7 @@ export default function Dashboard() {
 
   const summary = data?.summary;
   const result = data?.result;
+  const aiExplanation = data?.ai_explanation;
 
   const evidence = result?.audit_trace?.evidence || [];
   const conflicts = result?.audit_trace?.conflicts || [];
@@ -565,6 +628,57 @@ export default function Dashboard() {
 
               </div>
 
+            </section>
+
+
+            {/* ========================= AI EXPLANATION ========================= */}
+
+            <section className="mb-6 rounded-xl border border-purple-500/20 bg-slate-900/80 p-5">
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <SectionHeader
+                  icon={Brain}
+                  title="AI-Powered Explanation"
+                  description="A Groq-generated plain-language explanation of the deterministic audit results."
+                  color="purple"
+                />
+
+                <div className="flex flex-wrap items-center gap-2 sm:pt-1">
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+                      aiExplanation?.status === "generated"
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : "bg-amber-500/10 text-amber-400"
+                    }`}
+                  >
+                    {aiExplanation?.status === "generated"
+                      ? "Generated"
+                      : "Unavailable"}
+                  </span>
+
+                  {aiExplanation?.model && (
+                    <span className="rounded-full border border-slate-700 px-2.5 py-1 text-[10px] text-slate-400">
+                      {aiExplanation.model}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 sm:p-5">
+                {aiExplanation?.status === "generated" ? (
+                  <AIExplanationContent
+                    text={aiExplanation.explanation}
+                  />
+                ) : (
+                  <p className="text-sm leading-6 text-slate-400">
+                    {aiExplanation?.explanation ||
+                      "The AI explanation is unavailable. The deterministic decision and audit trace are still available above."}
+                  </p>
+                )}
+              </div>
+
+              <p className="mt-3 text-[10px] leading-5 text-slate-500">
+                AI-generated explanation for readability only. The deterministic TrustChain decision and machine-readable audit trace remain authoritative.
+              </p>
             </section>
 
 

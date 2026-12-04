@@ -1,8 +1,12 @@
+
 from fastapi import APIRouter
 
 from data.demo_case import DEMO_CASE
 from backend.app.services.trustchain_orchestrator import (
     TrustChainOrchestrator,
+)
+from backend.app.services.ai_explanation_service import (
+    AIExplanationService,
 )
 
 router = APIRouter(
@@ -10,10 +14,12 @@ router = APIRouter(
     tags=["Decisions"],
 )
 
+
 @router.post("/demo")
 def run_demo_decision():
     case = DEMO_CASE
 
+    # 1. Generate the original deterministic decision
     result = TrustChainOrchestrator().evaluate(
         evidence_items=case["evidence"],
         policy_checks=case["policies"],
@@ -22,6 +28,12 @@ def run_demo_decision():
         conflicts=case["conflicts"],
     )
 
+    # 2. Generate a separate AI explanation from the audit trace
+    ai_explanation = AIExplanationService().generate_explanation(
+        result["audit_trace"]
+    )
+
+    # 3. Build the original summary
     summary = {
         "decision_id": result["decision_id"],
         "decision": result["decision"],
@@ -35,8 +47,10 @@ def run_demo_decision():
         "policy_pass_rate": result["policy_pass_rate"],
     }
 
+    # 4. Return the original results plus the AI explanation
     return {
         "applicant": case["applicant"],
         "summary": summary,
         "result": result,
+        "ai_explanation": ai_explanation,
     }
